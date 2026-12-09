@@ -1,0 +1,55 @@
+from datetime import datetime
+from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy import String, Integer, Boolean, DateTime, Text, ForeignKey, func, select
+from app.config import DATABASE_URL
+engine=create_async_engine(DATABASE_URL, echo=False)
+Session=async_sessionmaker(engine, expire_on_commit=False)
+class Base(DeclarativeBase): pass
+class User(Base):
+    __tablename__='users'
+    id:Mapped[int]=mapped_column(primary_key=True)
+    tg_id:Mapped[int]=mapped_column(Integer,unique=True,index=True)
+    full_name:Mapped[str]=mapped_column(String(200),default='')
+    username:Mapped[str]=mapped_column(String(100),default='')
+    phone:Mapped[str]=mapped_column(String(30),default='')
+    created_at:Mapped[datetime]=mapped_column(DateTime,server_default=func.now())
+class Product(Base):
+    __tablename__='products'
+    id:Mapped[int]=mapped_column(primary_key=True)
+    title:Mapped[str]=mapped_column(String(200))
+    description:Mapped[str]=mapped_column(Text,default='')
+    price:Mapped[int]=mapped_column(Integer)
+    old_price:Mapped[int]=mapped_column(Integer,default=0)
+    image_url:Mapped[str]=mapped_column(Text,default='')
+    category:Mapped[str]=mapped_column(String(100),default='Boshqa')
+    stock:Mapped[int]=mapped_column(Integer,default=0)
+    active:Mapped[bool]=mapped_column(Boolean,default=True)
+class DeliveryTariff(Base):
+    __tablename__='delivery_tariffs'
+    id:Mapped[int]=mapped_column(primary_key=True)
+    min_items:Mapped[int]=mapped_column(Integer,unique=True)
+    price:Mapped[int]=mapped_column(Integer,default=0)
+class Order(Base):
+    __tablename__='orders'
+    id:Mapped[int]=mapped_column(primary_key=True)
+    user_tg_id:Mapped[int]=mapped_column(Integer,index=True)
+    full_name:Mapped[str]=mapped_column(String(200))
+    phone:Mapped[str]=mapped_column(String(30))
+    region:Mapped[str]=mapped_column(String(100))
+    district:Mapped[str]=mapped_column(String(100))
+    items_json:Mapped[str]=mapped_column(Text)
+    product_total:Mapped[int]=mapped_column(Integer)
+    item_count:Mapped[int]=mapped_column(Integer)
+    delivery_fee:Mapped[int]=mapped_column(Integer)
+    status:Mapped[str]=mapped_column(String(60),default='Yetkazib berish to‘lovi kutilmoqda')
+    payment_status:Mapped[str]=mapped_column(String(40),default='Kutilmoqda')
+    receipt_file_id:Mapped[str]=mapped_column(Text,default='')
+    created_at:Mapped[datetime]=mapped_column(DateTime,server_default=func.now())
+async def init_db():
+    async with engine.begin() as conn: await conn.run_sync(Base.metadata.create_all)
+    async with Session() as s:
+        for n in range(1,8):
+            exists=await s.scalar(select(DeliveryTariff).where(DeliveryTariff.min_items==n))
+            if not exists: s.add(DeliveryTariff(min_items=n,price=0))
+        await s.commit()
